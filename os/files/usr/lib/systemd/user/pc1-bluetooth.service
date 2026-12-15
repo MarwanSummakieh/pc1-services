@@ -1,9 +1,9 @@
 [Unit]
-Description=MarwanOS Bluetooth controller pairing
+Description=PC1 Bluetooth controller pairing
 After=dbus.service
 
 [Service]
-ExecStart=/usr/bin/python3 /usr/lib/marwanos/bluetooth/manager.py
+ExecStart=/usr/bin/python3 /usr/lib/pc1/bluetooth/manager.py
 Restart=on-failure
 RestartSec=3
 UMask=0077

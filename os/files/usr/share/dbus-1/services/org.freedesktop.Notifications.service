@@ -1,4 +1,4 @@
 [D-BUS Service]
 Name=org.freedesktop.Notifications
-Exec=/usr/bin/python3 /usr/lib/marwanos/notifications/server.py
-SystemdService=marwanos-notifications.service
+Exec=/usr/bin/python3 /usr/lib/pc1/notifications/server.py
+SystemdService=pc1-notifications.service

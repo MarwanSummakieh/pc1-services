@@ -69,7 +69,7 @@ class Server(dbus.service.Object):
 
     @dbus.service.method(INTERFACE, in_signature='', out_signature='ssss')
     def GetServerInformation(self):
-        return ('MarwanOS', 'MarwanOS', '1.0', '1.2')
+        return ('PC1', 'PC1', '1.0', '1.2')
 
     @dbus.service.method(INTERFACE, in_signature='susssasa{sv}i', out_signature='u')
     def Notify(self, app, replace_id, icon, summary, body, actions, hints, timeout):
@@ -107,11 +107,11 @@ def main():
     DBusGMainLoop(set_as_default=True)
     # Proton exposes the player's home but hides most host /run directories.
     data = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
-    spool = data / 'marwanos' / 'notification-events'
+    spool = data / 'pc1' / 'notification-events'
     spool.mkdir(parents=True, exist_ok=True, mode=0o700)
     state = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state')))
-    server = Server(dbus.SessionBus(), Inbox(state / 'marwanos/notifications.json'), spool)
-    print('MarwanOS notifications ready', flush=True)
+    server = Server(dbus.SessionBus(), Inbox(state / 'pc1/notifications.json'), spool)
+    print('PC1 notifications ready', flush=True)
     GLib.MainLoop().run()
 
 

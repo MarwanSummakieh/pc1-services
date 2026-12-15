@@ -14,8 +14,8 @@ try:
 except ImportError:
     raise unittest.SkipTest('Notification checks require Linux python3-dbus and python3-gobject')
 
-SERVER = Path(os.environ.get('MARWANOS_NOTIFICATION_SERVER',
-    str(Path(__file__).parents[1] / 'os/files/usr/lib/marwanos/notifications/server.py')))
+SERVER = Path(os.environ.get('PC1_NOTIFICATION_SERVER',
+    str(Path(__file__).parents[1] / 'os/files/usr/lib/pc1/notifications/server.py')))
 spec = importlib.util.spec_from_file_location('notification_server', SERVER)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -58,8 +58,8 @@ class InboxTests(unittest.TestCase):
             self.assertEqual(module.Inbox(path).next_id, restored.next_id)
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
-    @unittest.skipUnless(os.environ.get('MARWANOS_NOTIFICATION_TEST_BUS') == '1',
-                         'Run with MARWANOS_NOTIFICATION_TEST_BUS=1 under dbus-run-session')
+    @unittest.skipUnless(os.environ.get('PC1_NOTIFICATION_TEST_BUS') == '1',
+                         'Run with PC1_NOTIFICATION_TEST_BUS=1 under dbus-run-session')
     def test_dbus_and_wine_spool(self):
         with tempfile.TemporaryDirectory() as directory:
             env = dict(os.environ, XDG_RUNTIME_DIR=directory, XDG_STATE_HOME=directory, XDG_DATA_HOME=directory)
@@ -78,11 +78,11 @@ class InboxTests(unittest.TestCase):
                 self.assertIn('persistence', service.GetCapabilities())
                 ident = service.Notify('Test', 0, '', 'Test complete', '日本語', [], {}, 0)
                 service.CloseNotification(ident)
-                spool = Path(directory) / 'marwanos/notification-events'
+                spool = Path(directory) / 'pc1/notification-events'
                 (spool / 'fdm-test.json.tmp').write_text('{partial')
                 (spool / 'fdm-test.json').write_text(json.dumps(
                     {'summary': 'Download complete', 'body': 'alpha.bin'}))
-                state = Path(directory) / 'marwanos/notifications.json'
+                state = Path(directory) / 'pc1/notifications.json'
                 deadline = time.monotonic() + 5
                 while len(json.loads(state.read_text())['entries']) < 2:
                     self.assertLess(time.monotonic(), deadline)
