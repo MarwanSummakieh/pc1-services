@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-PATH = Path(__file__).resolve().parents[1] / "os/files/usr/lib/marwanos/profiles.py"
+PATH = Path(__file__).resolve().parents[1] / "os/files/usr/lib/pc1/profiles.py"
 SPEC = importlib.util.spec_from_file_location("profiles", PATH)
 profiles = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(profiles)
@@ -28,8 +28,8 @@ class ProfileSaveTests(unittest.TestCase):
         self.registry = {"schema_version": 1, "active": "owner", "users": [
             {"id": "owner", "name": "Original"}, {"id": ALICE, "name": "Alice"}, {"id": BOB, "name": "Bob"}]}
         self.write_registry()
-        environment = patch.dict(os.environ, {"HOME": str(self.home), "MARWANOS_PROFILES_HOME": str(self.store),
-                                              "MARWANOS_PROFILE_ID": "", "MARWANOS_WINDOWS_HOME": str(self.home / "windows")})
+        environment = patch.dict(os.environ, {"HOME": str(self.home), "PC1_PROFILES_HOME": str(self.store),
+                                              "PC1_PROFILE_ID": "", "PC1_WINDOWS_HOME": str(self.home / "windows")})
         environment.start()
         self.addCleanup(environment.stop)
         self.prefix = self.home / "windows/prefixes/local-fixture"
@@ -176,7 +176,7 @@ class ProfileSaveTests(unittest.TestCase):
     def test_non_steam_native_games_keep_private_home(self):
         env = profiles.game_environment(ALICE)
         self.assertNotEqual(env["HOME"], str(self.home))
-        self.assertEqual(env["MARWANOS_PROFILE_ID"], ALICE)
+        self.assertEqual(env["PC1_PROFILE_ID"], ALICE)
         self.assertFalse((Path(env["HOME"]) / ".local/share/Steam").exists())
         self.assertEqual(profiles.game_environment("owner")["HOME"], str(self.home))
 
@@ -210,7 +210,7 @@ p.write_text(os.environ['PROFILE_FIXTURE_SAVE'])
 ''')
         runner.chmod(0o755)
         for key, progress in [(ALICE, "Alice at level 7"), (BOB, "Bob at level 2")]:
-            env = dict(os.environ, MARWANOS_PROFILE_ID=key, MARWANOS_WINDOWS_RUNTIME=str(runner), PROFILE_FIXTURE_SAVE=progress)
+            env = dict(os.environ, PC1_PROFILE_ID=key, PC1_WINDOWS_RUNTIME=str(runner), PROFILE_FIXTURE_SAVE=progress)
             result = subprocess.run([sys.executable, str(PATH.with_name("windows") / "manager.py"), "launch", "local-fixture"],
                                     env=env, capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)

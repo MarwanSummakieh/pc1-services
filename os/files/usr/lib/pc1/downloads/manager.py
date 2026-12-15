@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Player-owned native transfers. aria2 owns bytes; MarwanOS owns the queue/UI."""
+"""Player-owned native transfers. aria2 owns bytes; PC1 owns the queue/UI."""
 import base64
 import json
 import os
@@ -12,6 +12,13 @@ import subprocess
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
+
+
+def _pc1_data(home, name, legacy):
+    """~/.local/share/pc1/<name>, or the MarwanOS-era folder while only that exists."""
+    current = Path(home) / ".local/share/pc1" / name
+    old = Path(home) / ".local/share/marwanos" / legacy
+    return old if old.is_dir() and not current.exists() else current
 
 
 class TransferError(Exception):
@@ -90,7 +97,7 @@ class Engine:
         raise TransferError('Downloads engine could not start.')
 
     def call(self, method, *params):
-        data = json.dumps({'jsonrpc': '2.0', 'id': 'marwanos', 'method': 'aria2.' + method,
+        data = json.dumps({'jsonrpc': '2.0', 'id': 'pc1', 'method': 'aria2.' + method,
                            'params': ['token:' + self.secret, *params]}).encode()
         try:
             with self.opener.open(Request(self.url, data, {'Content-Type': 'application/json'}), timeout=3) as response:
@@ -313,11 +320,11 @@ class Manager:
 
 def main():
     os.umask(0o077)
-    data = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share'))) / 'marwanos/downloads'
-    runtime = Path(os.environ['XDG_RUNTIME_DIR']) / 'marwanos/downloads'
+    data = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share'))) / 'pc1/downloads'
+    runtime = Path(os.environ['XDG_RUNTIME_DIR']) / 'pc1/downloads'
     spool = data.parent / 'notification-events'
     # Validate our queue before aria2 starts restoring any saved transfers.
-    windows = Path(os.environ.get('MARWANOS_WINDOWS_HOME', str(Path.home() / '.local/share/marwanos/windows')))
+    windows = Path(os.environ.get('PC1_WINDOWS_HOME', str(_pc1_data(Path.home(), 'windows', 'windows'))))
     manager = Manager(None, data, runtime, Path.home() / 'Downloads', spool, windows / 'requests')
     engine = Engine(data)
     manager.engine = engine

@@ -6,7 +6,7 @@ import unittest
 import urllib.parse
 from copy import deepcopy
 
-PATH = Path(__file__).resolve().parents[1] / "os/files/usr/lib/marwanos/achievements/manager.py"
+PATH = Path(__file__).resolve().parents[1] / "os/files/usr/lib/pc1/achievements/manager.py"
 SPEC = importlib.util.spec_from_file_location("pc1_achievements", PATH)
 achievements = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(achievements)

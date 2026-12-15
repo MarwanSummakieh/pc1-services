@@ -27,11 +27,11 @@ focus recovers to an available row. Microphone mute controls the selected device
 
 The image installs PipeWire, pipewire-pulse, WirePlumber, ALSA compatibility,
 and `pactl`. Image-owned user-service links start the stack and
-`marwanos-audio.service`. WirePlumber manages device policy and its normal saved
+`pc1-audio.service`. WirePlumber manages device policy and its normal saved
 defaults, routes, and volumes in the player's persistent home.
 
-`os/files/usr/lib/marwanos/audio/manager.py` runs as the session user. It publishes
-`$XDG_RUNTIME_DIR/marwanos/audio/state.json` atomically once a second and consumes
+`os/files/usr/lib/pc1/audio/manager.py` runs as the session user. It publishes
+`$XDG_RUNTIME_DIR/pc1/audio/state.json` atomically once a second and consumes
 `request.json`, which the shell writes through a temporary file and rename.
 The files are private to the session user. Requests include a unique ID; state
 acknowledges the request with refreshed device state or an error. The shell polls
@@ -41,7 +41,7 @@ on the render thread. Stream requests include PipeWire's object serial to reject
 a recycled stream index. The helper validates devices, ports, actions, and volume
 values before invoking `pactl` with an argument array.
 
-For shell fixtures, `MARWANOS_SHELL_STATUS_DIR` redirects the audio folder to
+For shell fixtures, `PC1_SHELL_STATUS_DIR` redirects the audio folder to
 `<fixture>/audio`. Fixture state needs an `updated_at` Unix timestamp.
 
 ## Verification
@@ -52,7 +52,7 @@ GODOT_BIN=/path/to/Godot-4.7.1 bash scripts/check-audio-shell.sh
 
 # Requires pipewire, pipewire-pulse, wireplumber, pactl, and pacat.
 # Creates a private audio server with virtual devices and policy-only WirePlumber.
-MARWANOS_AUDIO_INTEGRATION=1 python3 -m unittest discover -s tests -p test_audio_integration.py -v
+PC1_AUDIO_INTEGRATION=1 python3 -m unittest discover -s tests -p test_audio_integration.py -v
 ```
 
 The service tests cover validation, acknowledgements, partial routing failures,

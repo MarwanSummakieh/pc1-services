@@ -4,8 +4,8 @@ Implemented and deployed to the PC1 bench on 2026-10-06. The first provider is
 Steam Store, used for descriptive metadata for games from any installation source.
 Steam metadata does not change a Windows installation into a Steam-owned game.
 
-The player-owned `marwanos-metadata.service` watches installed game records in
-`/run/marwanos/apps.tsv` and the Windows manager's `apps/*.json`. Steam games use
+The player-owned `pc1-metadata.service` watches installed game records in
+`/run/pc1/apps.tsv` and the Windows manager's `apps/*.json`. Steam games use
 their existing app IDs; other installations search by title. One exact normalized
 title match is automatic. Ambiguous/inexact matches require an explicit choice.
 Utilities and pending Steam downloads in the TSV are excluded. Managed utilities
@@ -22,8 +22,8 @@ Achievement ownership and player progress are separate integrations.
 
 Installed direct-launch games can opt into curated metadata without a Steam
 match. Save a JSON record at
-`~/.local/share/marwanos/metadata/custom/<library-id>.json`; the filename must
-match the stable ID in `/run/marwanos/apps.tsv`. A record alone does not create
+`~/.local/share/pc1/metadata/custom/<library-id>.json`; the filename must
+match the stable ID in `/run/pc1/apps.tsv`. A record alone does not create
 a card or register an executable. Use
 [`scripts/metadata/bloodborne.json`](../scripts/metadata/bloodborne.json) as an
 example. It supplies title, description, release date, genres, developers,
@@ -66,7 +66,7 @@ preserved. Metadata never changes executable, stop command, controller mode or g
 
 ## Persistence and recovery
 
-`~/.local/share/marwanos/metadata/state.json` is keyed by installation ID, independently
+`~/.local/share/pc1/metadata/state.json` is keyed by installation ID, independently
 of the selected provider ID. `assets/` stores verified PNG/JPEG/WebP files by SHA-256.
 Every asset retains its origin URL, digest, byte count and download timestamp.
 Requests are unique atomic JSON files in `requests/`. Only the player service writes
@@ -81,8 +81,8 @@ override persist through refresh/restart. A changed import title is rematched un
 the user has explicitly selected a provider ID. Cache writes use temp files, fsync
 and atomic rename. Ready records are reused offline without provider calls.
 
-Fixtures can override `MARWANOS_METADATA_HOME`, `MARWANOS_METADATA_APPS` and
-`MARWANOS_WINDOWS_HOME`. The worker supports `--once` for isolated acceptance.
+Fixtures can override `PC1_METADATA_HOME`, `PC1_METADATA_APPS` and
+`PC1_WINDOWS_HOME`. The worker supports `--once` for isolated acceptance.
 
 ## Tekken 8 evidence
 
@@ -107,9 +107,9 @@ files confirmed the details layout. The supervised NVIDIA/gamescope shell then
 restarted on PC1 and loaded the Tekken entry with its metadata. A fresh worker
 invoked in an isolated network namespace successfully reused the persistent cache.
 
-The earlier bench used `/var/marwanos/dev-shell/marwanos-shell` with its matching
-`libmowser.so`, and the metadata helper under
-`/var/marwanos/metadata-bench-20261006/`. A player user-unit override enabled the
+The earlier bench used `/var/pc1/dev-shell/pc1-shell` with its matching
+`libbrowser_engine.so`, and the metadata helper under
+`/var/pc1/metadata-bench-20261006/`. A player user-unit override enabled the
 helper. The pre-existing shell override, when present, was backed up under that
 directory's `backup/`. The OS Containerfile now enables the image-owned metadata
 unit. The candidate boot retired the bench flag, bind mounts and worker unit

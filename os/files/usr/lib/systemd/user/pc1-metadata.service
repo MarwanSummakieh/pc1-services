@@ -3,7 +3,7 @@ Description=PC1 automatic game metadata
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/python3 /usr/lib/marwanos/metadata/manager.py
+ExecStart=/usr/bin/python3 /usr/lib/pc1/metadata/manager.py
 Restart=on-failure
 RestartSec=5
 UMask=0077

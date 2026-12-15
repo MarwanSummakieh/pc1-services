@@ -376,7 +376,7 @@ def run():
         def objects(self):
             result = managed_objects(lambda: self.interface("/", "org.freedesktop.DBus.ObjectManager").GetManagedObjects(timeout=3))
             if not self.registered and any(ADAPTER in interfaces for interfaces in result.values()):
-                self.interface("/org/bluez", "org.bluez.AgentManager1").RegisterAgent("/org/marwanos/bluetooth_agent", "KeyboardDisplay", timeout=3)
+                self.interface("/org/bluez", "org.bluez.AgentManager1").RegisterAgent("/org/pc1/bluetooth_agent", "KeyboardDisplay", timeout=3)
                 self.registered = True
             return result
 
@@ -389,11 +389,11 @@ def run():
             getattr(self.interface(path, interface), method)(*args, reply_handler=success, error_handler=failure, timeout=90)
 
     backend = Backend()
-    folder = Path(os.environ["XDG_RUNTIME_DIR"]) / "marwanos/bluetooth"
+    folder = Path(os.environ["XDG_RUNTIME_DIR"]) / "pc1/bluetooth"
     state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
     data = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
-    manager = Manager(backend, folder, battery=BatteryTracker(state / "marwanos/controller",
-                      spool=data / "marwanos/notification-events"))
+    manager = Manager(backend, folder, battery=BatteryTracker(state / "pc1/controller",
+                      spool=data / "pc1/notification-events"))
 
     class Agent(dbus.service.Object):
         def prompt(self, device, kind, value, success, failure):
@@ -447,7 +447,7 @@ def run():
             if not any(item["id"] == str(device) and item["trusted"] for item in manager.state["devices"]):
                 raise Rejected("Device is not trusted")
 
-    agent = Agent(bus, "/org/marwanos/bluetooth_agent")
+    agent = Agent(bus, "/org/pc1/bluetooth_agent")
     bus.add_signal_receiver(lambda *_: setattr(backend, "registered", False), signal_name="NameOwnerChanged", dbus_interface="org.freedesktop.DBus", arg0="org.bluez")
     manager.tick()
     GLib.timeout_add(500, manager.tick)

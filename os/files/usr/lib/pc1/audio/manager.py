@@ -193,4 +193,4 @@ class Manager:
 
 if __name__ == "__main__":
     runtime = os.environ.get("XDG_RUNTIME_DIR", "/run/user/" + str(os.getuid()))
-    Manager(Path(runtime) / "marwanos" / "audio").serve()
+    Manager(Path(runtime) / "pc1" / "audio").serve()

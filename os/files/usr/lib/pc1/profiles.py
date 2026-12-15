@@ -15,11 +15,18 @@ import sys
 import threading
 import uuid
 
+
+def _pc1_data(home, name, legacy):
+    """~/.local/share/pc1/<name>, or the MarwanOS-era folder while only that exists."""
+    current = Path(home) / ".local/share/pc1" / name
+    old = Path(home) / ".local/share/marwanos" / legacy
+    return old if old.is_dir() and not current.exists() else current
+
 _locks = threading.local()
 
 
 def root():
-    return Path(os.environ.get("MARWANOS_PROFILES_HOME", str(Path.home() / ".local/share/marwanos/profiles")))
+    return Path(os.environ.get("PC1_PROFILES_HOME", str(_pc1_data(Path.home(), "profiles", "profiles"))))
 
 
 def state():
@@ -42,7 +49,7 @@ def state():
 
 def active_id():
     data = state()
-    key = os.environ.get("MARWANOS_PROFILE_ID") or data.get("active", "owner")
+    key = os.environ.get("PC1_PROFILE_ID") or data.get("active", "owner")
     return validate(key, data)
 
 
@@ -178,7 +185,7 @@ def claim_windows(prefix, key=None):
 
 
 def prepare_installed_windows(key):
-    base = Path(os.environ.get("MARWANOS_WINDOWS_HOME", str(Path.home() / ".local/share/marwanos/windows")))
+    base = Path(os.environ.get("PC1_WINDOWS_HOME", str(_pc1_data(Path.home(), "windows", "windows"))))
     for path in (base / "apps").glob("*.json"):
         entry = json.loads(path.read_text())
         if not isinstance(entry, dict) or not isinstance(entry.get("prefix"), str):
@@ -208,7 +215,7 @@ def activate(key):
 
 
 def game_environment(key):
-    env = dict(os.environ, MARWANOS_PROFILE_ID=key, MARWANOS_PROFILES_HOME=str(root()))
+    env = dict(os.environ, PC1_PROFILE_ID=key, PC1_PROFILES_HOME=str(root()))
     if key != "owner":
         home = data_home(key) / "home"
         home.mkdir(exist_ok=True)

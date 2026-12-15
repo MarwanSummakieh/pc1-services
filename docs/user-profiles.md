@@ -40,7 +40,7 @@ flowchart LR
 | Operating system and device settings | Browser bookmarks and browsing-history list |
 | The Linux `player` account and Chromium website sign-ins/cookies | |
 
-Users live in `~/.local/share/marwanos/profiles/users.json`. Personal data lives
+Users live in `~/.local/share/pc1/profiles/users.json`. Personal data lives
 under `profiles/<permanent-id>/`. The original user's shell history, achievement
 cache and browser library retain their legacy paths. The old `profile-name`
 becomes the original user's display name on first migration.
@@ -122,9 +122,9 @@ removed.
 The build starts from the source archive matching the active bench shell and
 preserves the current native browser engine, game cards, Files, Downloads,
 keyboard and controller fixes. Four existing launch/achievement helpers are
-overridden by the enabled, image-guarded `marwanos-user-profiles.service`.
-`MARWANOS_PROFILES_HELPER` points the shell and relevant services at
-`/var/marwanos/user-profiles-20261010/profiles.py`, allowing the new helper to run
+overridden by the enabled, image-guarded `pc1-user-profiles.service`.
+`PC1_PROFILES_HELPER` points the shell and relevant services at
+`/var/pc1/user-profiles-20261010/profiles.py`, allowing the new helper to run
 without modifying the immutable image.
 
 All six shell suites and 45 backend tests passed on the bench with isolated
@@ -133,16 +133,16 @@ Windows worker and achievement service are active; seven owner-save bindings
 were established during initial selection. Actual game save/restore across two
 users and reboot validation remain pending.
 
-Active shell: `/var/marwanos/console-design-20261009/marwanos-shell`.
+Active shell: `/var/pc1/console-design-20261009/pc1-shell`.
 SHA-256: `8fae6b37056ae1a7041f24fb710f76d48f55ee8b0aabb17de291df23525fc58a`.
 Source: `/var/tmp/pc1-user-profiles-20261010/source.tar.gz`.
-Deployment manifest: `/var/marwanos/user-profiles-20261010/deployment.json`.
+Deployment manifest: `/var/pc1/user-profiles-20261010/deployment.json`.
 Local build scripts and evidence are under `out/profiles-bench-20261010/`.
 
-Rollback copies are `marwanos-shell.before-user-profiles-20261010` beside the
-active shell and `/var/marwanos/user-profiles-20261010/backup/wrapper`.
+Rollback copies are `pc1-shell.before-user-profiles-20261010` beside the
+active shell and `/var/pc1/user-profiles-20261010/backup/wrapper`.
 Select the original user and close games/installers before rollback. Disable
-and stop `marwanos-user-profiles.service`, restore the saved wrapper in place
+and stop `pc1-user-profiles.service`, restore the saved wrapper in place
 and the saved binary through a separate replacement inode, and remove the
 `60-user-profiles.conf` drop-ins for the Windows and achievement services.
 Reload their systemd managers and restart those services and the supervised
@@ -161,7 +161,7 @@ Windows shell verification and screenshot capture:
 ./scripts/check-profiles-local.ps1 -Capture -GodotBin /path/to/Godot_v4.7.1-stable_win64_console.exe
 ```
 
-Fixture overrides are `MARWANOS_PROFILES_HOME`, `MARWANOS_HISTORY_HOME` and
-`MARWANOS_ACHIEVEMENTS_HOME`. `MARWANOS_SHELL_WINDOWED` suppresses the startup
-picker for development and existing headless suites. `MARWANOS_PROFILE_ID`
+Fixture overrides are `PC1_PROFILES_HOME`, `PC1_HISTORY_HOME` and
+`PC1_ACHIEVEMENTS_HOME`. `PC1_SHELL_WINDOWED` suppresses the startup
+picker for development and existing headless suites. `PC1_PROFILE_ID`
 passes the selected permanent user ID to game helpers.

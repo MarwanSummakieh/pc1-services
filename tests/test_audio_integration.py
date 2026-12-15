@@ -10,16 +10,16 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("audio_integration_manager", ROOT / "os/files/usr/lib/marwanos/audio/manager.py")
+spec = importlib.util.spec_from_file_location("audio_integration_manager", ROOT / "os/files/usr/lib/pc1/audio/manager.py")
 audio = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audio)
 
 
-@unittest.skipUnless(os.environ.get("MARWANOS_AUDIO_INTEGRATION") == "1", "Opt-in isolated PipeWire integration test")
+@unittest.skipUnless(os.environ.get("PC1_AUDIO_INTEGRATION") == "1", "Opt-in isolated PipeWire integration test")
 class PipeWireTests(unittest.TestCase):
     def test_live_volume_mute_switch_and_unplug(self):
-        pactl = os.environ.get("MARWANOS_AUDIO_TEST_PACTL") or shutil.which("pactl")
-        pacat = os.environ.get("MARWANOS_AUDIO_TEST_PACAT") or shutil.which("pacat")
+        pactl = os.environ.get("PC1_AUDIO_TEST_PACTL") or shutil.which("pactl")
+        pacat = os.environ.get("PC1_AUDIO_TEST_PACAT") or shutil.which("pacat")
         self.assertTrue(pactl and pacat and shutil.which("pipewire") and shutil.which("pipewire-pulse") and shutil.which("wireplumber"))
         with tempfile.TemporaryDirectory(prefix="pc1-audio-live-") as folder:
             runtime = Path(folder)

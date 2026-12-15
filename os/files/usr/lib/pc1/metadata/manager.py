@@ -15,9 +15,16 @@ import unicodedata
 import urllib.parse
 import urllib.request
 
-BASE = Path(os.environ.get("MARWANOS_METADATA_HOME", str(Path.home() / ".local/share/marwanos/metadata")))
-WINDOWS = Path(os.environ.get("MARWANOS_WINDOWS_HOME", str(Path.home() / ".local/share/marwanos/windows")))
-APPS = Path(os.environ.get("MARWANOS_METADATA_APPS", "/run/marwanos/apps.tsv"))
+
+def _pc1_data(home, name, legacy):
+    """~/.local/share/pc1/<name>, or the MarwanOS-era folder while only that exists."""
+    current = Path(home) / ".local/share/pc1" / name
+    old = Path(home) / ".local/share/marwanos" / legacy
+    return old if old.is_dir() and not current.exists() else current
+
+BASE = Path(os.environ.get("PC1_METADATA_HOME", str(_pc1_data(Path.home(), "metadata", "metadata"))))
+WINDOWS = Path(os.environ.get("PC1_WINDOWS_HOME", str(_pc1_data(Path.home(), "windows", "windows"))))
+APPS = Path(os.environ.get("PC1_METADATA_APPS", "/run/pc1/apps.tsv"))
 RETRY_SECONDS = 900
 LOG = logging.getLogger("pc1.metadata")
 

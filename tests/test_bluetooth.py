@@ -10,7 +10,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("bluetooth_manager", ROOT / "os/files/usr/lib/marwanos/bluetooth/manager.py")
+spec = importlib.util.spec_from_file_location("bluetooth_manager", ROOT / "os/files/usr/lib/pc1/bluetooth/manager.py")
 bluetooth = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bluetooth)
 A = "/org/bluez/hci0"
@@ -339,9 +339,9 @@ class BluetoothDBusChecks(unittest.TestCase):
             fixture = subprocess.Popen([sys.executable, str(ROOT / "tests/bluetooth_dbus_fixture.py"), str(path / "ready")], env=env, stdout=log, stderr=log)
             self.addCleanup(lambda: fixture.kill() if fixture.poll() is None else None)
             self.wait_for(lambda: (path / "ready").exists(), path)
-            worker = subprocess.Popen([sys.executable, str(ROOT / "os/files/usr/lib/marwanos/bluetooth/manager.py")], env=env, stdout=log, stderr=log)
+            worker = subprocess.Popen([sys.executable, str(ROOT / "os/files/usr/lib/pc1/bluetooth/manager.py")], env=env, stdout=log, stderr=log)
             self.addCleanup(lambda: worker.kill() if worker.poll() is None else None)
-            folder = path / "marwanos/bluetooth"
+            folder = path / "pc1/bluetooth"
             def state():
                 try:
                     return json.loads((folder / "state.json").read_text())

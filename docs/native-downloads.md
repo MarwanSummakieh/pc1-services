@@ -1,6 +1,6 @@
 # Native Downloads
 
-Downloads is a MarwanOS system surface. Open it from the system navigation,
+Downloads is a PC1 system surface. Open it from the system navigation,
 Browser → Downloads, or a `.torrent` file in Files. The shell owns the queue,
 controller focus, shared keyboard, file picker, notifications and installation
 handoff. The transfer engine runs independently as the unprivileged player.
@@ -39,7 +39,7 @@ bytes are not handed to aria2, so sign-in cookies never need to be exported.
 
 ## Linux service
 
-`marwanos-downloads.service` starts with the player's user session. The image
+`pc1-downloads.service` starts with the player's user session. The image
 installs Fedora's `aria2` package. The Python helper starts and supervises a
 private aria2 process using an authenticated loopback JSON-RPC endpoint, a
 mode-0600 configuration and the parent's process lifetime. It does not open a
@@ -48,11 +48,11 @@ The RPC contract follows the [aria2 manual](https://aria2.github.io/manual/en/ht
 
 | Location | Contents |
 | --- | --- |
-| `$XDG_DATA_HOME/marwanos/downloads/` | Queue, uploaded torrent metadata, engine session and private configuration |
-| `$XDG_RUNTIME_DIR/marwanos/downloads/state.json` | Atomic heartbeat, public queue and last action error |
-| `$XDG_RUNTIME_DIR/marwanos/downloads/requests/` | Atomic, individually named controller requests |
-| `$XDG_DATA_HOME/marwanos/notification-events/` | Completion events consumed by the system inbox |
-| `~/.local/share/marwanos/windows/requests/` | Completed-file receipts for the installer worker (`MARWANOS_WINDOWS_HOME` can override the base) |
+| `$XDG_DATA_HOME/pc1/downloads/` | Queue, uploaded torrent metadata, engine session and private configuration |
+| `$XDG_RUNTIME_DIR/pc1/downloads/state.json` | Atomic heartbeat, public queue and last action error |
+| `$XDG_RUNTIME_DIR/pc1/downloads/requests/` | Atomic, individually named controller requests |
+| `$XDG_DATA_HOME/pc1/notification-events/` | Completion events consumed by the system inbox |
+| `~/.local/share/pc1/windows/requests/` | Completed-file receipts for the installer worker (`PC1_WINDOWS_HOME` can override the base) |
 | `~/Downloads/<name>-<id>/` | Payload and engine resume files |
 
 Missing XDG data configuration defaults to `~/.local/share`. Requests accept
@@ -76,7 +76,7 @@ bridge remains supported during this transition.
 `python3 -m unittest discover -s tests -p 'test_download*.py' -v` covers source
 validation, duplicate rejection, independent requests, pause/resume recovery,
 torrent selection, retained payloads, completion receipts and magnet GID changes.
-Install `aria2c` (or set `MARWANOS_ARIA2_BIN`) to include real loopback HTTP
+Install `aria2c` (or set `PC1_ARIA2_BIN`) to include real loopback HTTP
 pause/restart/resume/hash checks, torrent metadata/selection/restart and a local
 HTTP webseed torrent payload with SHA-256 verification. Fixtures disable DHT and
 local peer discovery and contact no public tracker.

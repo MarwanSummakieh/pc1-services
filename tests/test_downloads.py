@@ -12,7 +12,7 @@ import threading
 import time
 import unittest
 
-SOURCE = Path(__file__).resolve().parents[1] / 'os/files/usr/lib/marwanos/downloads/manager.py'
+SOURCE = Path(__file__).resolve().parents[1] / 'os/files/usr/lib/pc1/downloads/manager.py'
 spec = importlib.util.spec_from_file_location('native_downloads', SOURCE)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -139,7 +139,7 @@ class QueueTests(unittest.TestCase):
         self.assertTrue((folder / 'partial.tmp').exists())
 
 
-ARIA2 = os.environ.get('MARWANOS_ARIA2_BIN') or shutil.which('aria2c')
+ARIA2 = os.environ.get('PC1_ARIA2_BIN') or shutil.which('aria2c')
 LOCAL_ONLY = ('enable-dht=false', 'enable-dht6=false', 'bt-enable-lpd=false')
 
 
@@ -148,7 +148,7 @@ class RealEngineTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.payload = b'native MarwanOS download\0' * 65536
+        self.payload = b'native PC1 download\0' * 65536
         payload = self.payload
 
         class Handler(BaseHTTPRequestHandler):

@@ -1,0 +1,14 @@
+[Unit]
+Description=PC1 native downloads
+After=network.target pc1-notifications.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/lib/pc1/downloads/manager.py
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
