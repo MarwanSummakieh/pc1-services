@@ -15,6 +15,13 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+
+def _pc1_data(home, name, legacy):
+    """~/.local/share/pc1/<name>, or the MarwanOS-era folder while only that exists."""
+    current = Path(home) / ".local/share/pc1" / name
+    old = Path(home) / ".local/share/marwanos" / legacy
+    return old if old.is_dir() and not current.exists() else current
+
 # The worker is also loaded by path by isolated regression/acceptance runners.
 _provider_spec = importlib.util.spec_from_file_location("pc1_achievement_providers", Path(__file__).with_name("providers.py"))
 _providers = importlib.util.module_from_spec(_provider_spec)
@@ -133,7 +140,7 @@ class Steam:
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme != "https" or not (parsed.hostname in ("api.steampowered.com", "steamcommunity.com") or (parsed.hostname or "").endswith(".steamstatic.com")):
             raise ValueError("Invalid achievement host")
-        request = urllib.request.Request(url, headers={"User-Agent": "MarwanOS-Achievements/1.0"})
+        request = urllib.request.Request(url, headers={"User-Agent": "PC1-Achievements/1.0"})
         with urllib.request.urlopen(request, timeout=12) as response:
             final = urllib.parse.urlparse(response.url)
             if final.scheme != "https" or final.hostname != parsed.hostname:
@@ -229,8 +236,8 @@ def local_source(entry, appid):
 class Manager:
     def __init__(self, base, home=None, steam=None, settings=None, spool=None, clock=time.time):
         self.base, self.home = Path(base), Path(home or Path.home())
-        self.steam, self.settings = steam or Steam(), settings if settings is not None else config(self.home / ".config/marwanos/achievements.json")
-        self.spool = Path(spool or self.home / ".local/share/marwanos/notification-events")
+        self.steam, self.settings = steam or Steam(), settings if settings is not None else config(self.home / ".config/pc1/achievements.json")
+        self.spool = Path(spool or self.home / ".local/share/pc1/notification-events")
         self.clock = clock
         self.data = read_json(self.base / "state.json", {"version": 1, "games": {}, "profiles": {}})
         if not isinstance(self.data, dict) or not isinstance(self.data.get("profiles"), dict) or not isinstance(self.data.get("games"), dict):
@@ -399,11 +406,11 @@ def main():
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
     home = Path.home()
-    base = Path(os.environ.get("MARWANOS_ACHIEVEMENTS_HOME", str(home / ".local/share/marwanos/achievements")))
-    spool = Path(os.environ.get("XDG_DATA_HOME", str(home / ".local/share"))) / "marwanos/notification-events"
+    base = Path(os.environ.get("PC1_ACHIEVEMENTS_HOME", str(_pc1_data(home, "achievements", "achievements"))))
+    spool = Path(os.environ.get("XDG_DATA_HOME", str(home / ".local/share"))) / "pc1/notification-events"
     manager = Manager(base, spool=spool)
     while True:
-        entries = library(os.environ.get("MARWANOS_WINDOWS_HOME", str(home / ".local/share/marwanos/windows")), os.environ.get("MARWANOS_ACHIEVEMENTS_APPS", "/run/marwanos/apps.tsv"))
+        entries = library(os.environ.get("PC1_WINDOWS_HOME", str(_pc1_data(home, "windows", "windows"))), os.environ.get("PC1_ACHIEVEMENTS_APPS", "/run/pc1/apps.tsv"))
         requests = list((base / "requests").glob("*.json"))[:100]
         refresh = set()
         for path in requests:

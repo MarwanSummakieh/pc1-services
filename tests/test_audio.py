@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("audio_manager", ROOT / "os/files/usr/lib/marwanos/audio/manager.py")
+spec = importlib.util.spec_from_file_location("audio_manager", ROOT / "os/files/usr/lib/pc1/audio/manager.py")
 audio = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audio)
 

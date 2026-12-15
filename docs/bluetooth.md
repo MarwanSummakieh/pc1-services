@@ -16,7 +16,7 @@ length. Alphanumeric legacy PIN entry is not supported. Every prompt carries a
 random token and expires after a minute; stale answers and unsolicited device
 authorization requests are rejected. No physical keyboard is needed.
 
-The player-owned `marwanos-bluetooth.service` uses `python3-dbus`,
+The player-owned `pc1-bluetooth.service` uses `python3-dbus`,
 `python3-gobject`, the BlueZ system D-Bus service and the installed BlueZ bus
 policy. It does not run a root command or request a general privileged shell.
 It registers an application pairing agent, rather than becoming the machine's
@@ -30,7 +30,7 @@ normal pairing resumes after hotplug. Access failures and missing BlueZ with a
 real adapter remain visible errors.
 
 Requests and status are private atomic JSON files under
-`$XDG_RUNTIME_DIR/marwanos/bluetooth`. Targets must appear in BlueZ's current
+`$XDG_RUNTIME_DIR/pc1/bluetooth`. Targets must appear in BlueZ's current
 object graph, and request files cannot be symlinks. Device pairing information
 and trust are persisted by BlueZ under its own system data directory. Successful
 pairing trusts and connects the selected device. Trusted, paired controllers
@@ -39,7 +39,7 @@ is powered. A deliberate Disconnect suppresses this retry until Connect or a
 new service session. Removing a device removes its BlueZ bond.
 
 Integration requires the `bluez` package, enabled system `bluetooth.service`,
-enabled user `marwanos-bluetooth.service`, a `Bluetooth` shell autoload and a
+enabled user `pc1-bluetooth.service`, a `Bluetooth` shell autoload and a
 Settings child page using `bluetooth_page.gd` (or a surface calling
 `Bluetooth.open()`). Tests cover the simulated BlueZ object graph, controller
 prompt flow and a real private D-Bus roundtrip through the agent with a fake
