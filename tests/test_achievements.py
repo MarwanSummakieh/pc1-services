@@ -47,6 +47,13 @@ class CatalogSteam(achievements.Steam):
         self.catalog = public_catalog()
         self.offline = False
         self.auth_rows = None
+        self.states = {}
+
+    def public(self, appid, profile):
+        return {}, self.states
+
+    def state(self, appid, profile, key):
+        return self.states
 
     def fetch(self, url, limit=0):
         if "IPlayerService/GetGameAchievements/v1/" not in url:
@@ -69,91 +76,59 @@ class AchievementTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
         self.base = self.home / "achievements"
-        self.prefix = self.home / "prefix"
-        self.state = self.prefix / "drive_c/users/Public/Documents/Steam/RUNE/1778820/achievements.ini"
-        self.state.parent.mkdir(parents=True)
-        self.state.write_text("[SteamAchievements]\nCount=0\n")
-        game = self.home / "game"
-        game.mkdir()
-        (game / "TEKKEN 8.exe").touch()
-        (game / "steam_emu.ini").write_text("[Settings]\nAppId=1778820\n")
-        self.entry = {"id": "managed.tekken", "title": "TEKKEN 8", "prefix": str(self.prefix), "executable": str(game / "TEKKEN 8.exe")}
+        self.entry = {"id": "steam.1778820", "title": "TEKKEN 8"}
+        self.settings = {"steam_id": "76561198000000000"}
         self.steam = SteamFixture()
-        self.manager = achievements.Manager(self.base, self.home, self.steam, settings={})
+        self.manager = self.restart(self.steam)
+
+    def restart(self, steam, **options):
+        options.setdefault("settings", self.settings)
+        return achievements.Manager(self.base, self.home, steam, **options)
 
     def schema(self):
         achievements.write_json(self.base / "schemas/1778820.json", {"achievements": [{"name": "ONE", "displayName": "First step", "description": "Do a thing"}, {"name": "TWO", "displayName": "Next step"}]})
 
-    def unlock(self, first=True):
-        self.state.write_text("[SteamAchievements]\nCount=1\n00000=ONE\n[ONE]\nAchieved=" + ("1" if first else "0") + "\nCurProgress=2\nMaxProgress=10\nUnlockTime=1791230000\n")
-
     def events(self):
         return list(self.manager.spool.glob("achievement-*.json"))
 
-    def test_real_empty_rune_save_is_not_fabricated(self):
-        self.manager.sync(self.entry)
-        row = self.manager.data["games"][self.entry["id"]]
-        self.assertEqual(row["status"], "partial")
-        self.assertEqual(row["unlocked_count"], 0)
-        self.assertIsNone(row["total_count"])
-        self.assertEqual(self.events(), [])
-
-    def test_schema_and_progress_are_read_only(self):
-        self.schema()
-        self.unlock(False)
-        original = self.state.read_bytes()
-        self.manager.sync(self.entry)
-        row = self.manager.data["games"][self.entry["id"]]
-        self.assertEqual(row["total_count"], 2)
-        self.assertEqual(row["unlocked_count"], 0)
-        self.assertEqual(row["achievements"][0]["progress_current"], 2)
-        self.assertEqual(row["achievements"][0]["progress_max"], 10)
-        self.assertFalse(row["achievements"][1]["unlocked"])
-        self.assertEqual(self.state.read_bytes(), original)
-
     def test_first_sync_no_replay_followed_by_real_change_once(self):
         self.schema()
-        self.unlock()
+        self.steam.unlocked = True
         self.manager.sync(self.entry)
         self.assertEqual(self.events(), [])
-        self.unlock(False)
+        self.steam.unlocked = False
         self.manager.sync(self.entry, True)
-        self.unlock()
+        self.steam.unlocked = True
         self.manager.sync(self.entry, True)
         self.assertEqual(len(self.events()), 1)
         self.manager.sync(self.entry, True)
-        restarted = achievements.Manager(self.base, self.home, self.steam, settings={})
-        restarted.sync(self.entry, True)
+        self.restart(self.steam).sync(self.entry, True)
         self.assertEqual(len(self.events()), 1)
         event = json.loads(self.events()[0].read_text())
         self.assertEqual(event["app"], "Achievements")
         self.assertIn("First step", event["summary"])
 
-    def test_restart_missing_source_retains_offline_cache(self):
+    def test_restart_while_offline_retains_cache(self):
         self.schema()
-        self.unlock()
+        self.steam.unlocked = True
         self.manager.sync(self.entry)
-        # File exists but a partial concurrent rewrite is invalid. Retain last valid state.
-        self.state.write_text("not an INI")
-        restarted = achievements.Manager(self.base, self.home, self.steam, settings={})
+        self.steam.offline = True
+        restarted = self.restart(self.steam)
         restarted.sync(self.entry)
         row = restarted.data["games"][self.entry["id"]]
         self.assertEqual(row["status"], "offline")
+        self.assertEqual(row["unlocked_count"], 1)
         self.assertTrue(row["achievements"][0]["unlocked"])
         self.assertEqual(self.events(), [])
 
-    def test_installations_and_steam_profiles_do_not_share_earned_state(self):
-        steam_entry = {"id": "steam.1778820", "title": "TEKKEN 8"}
-        self.manager.settings = {"steam_id": "76561198000000000"}
+    def test_steam_profiles_do_not_share_earned_state(self):
         self.steam.unlocked = True
-        self.manager.sync(steam_entry)
+        self.manager.sync(self.entry)
         self.manager.settings = {"steam_id": "76561198000000001"}
         self.steam.unlocked = False
-        self.manager.sync(steam_entry, True)
-        self.assertFalse(self.manager.data["games"][steam_entry["id"]]["achievements"][0]["unlocked"])
         self.manager.sync(self.entry, True)
-        self.assertEqual(self.manager.data["games"][self.entry["id"]]["unlocked_count"], 0)
-        self.assertEqual(len(self.manager.data["profiles"]), 3)
+        self.assertFalse(self.manager.data["games"][self.entry["id"]]["achievements"][0]["unlocked"])
+        self.assertEqual(len(self.manager.data["profiles"]), 2)
         self.assertEqual(self.events(), [])
 
     def test_private_or_unavailable_profile_never_becomes_zero_percent(self):
@@ -187,26 +162,6 @@ class AchievementTests(unittest.TestCase):
         self.assertEqual(record["unlocked_count"], 1)
         self.assertFalse(record["achievements"][1]["unlocked"])
 
-    def test_missing_save_retains_same_local_profile_cache(self):
-        self.schema()
-        self.unlock()
-        self.manager.sync(self.entry)
-        self.state.unlink()
-        self.manager.sync(self.entry, True)
-        row = self.manager.data["games"][self.entry["id"]]
-        self.assertEqual(row["status"], "offline")
-        self.assertEqual(row["unlocked_count"], 1)
-
-    def test_partial_file_rewrite_cannot_erase_earned_state(self):
-        self.schema()
-        self.unlock()
-        self.manager.sync(self.entry)
-        for raw in ["", "[SteamAchievements]\nCount=1\n00000=ONE\n", "[SteamAchievements]\nCount=no\n"]:
-            self.state.write_text(raw)
-            self.manager.sync(self.entry, True)
-            self.assertEqual(self.manager.data["games"][self.entry["id"]]["unlocked_count"], 1)
-            self.assertEqual(self.events(), [])
-
     def test_public_xml_uses_personal_unlock_flags_not_global_rarity(self):
         raw = b'<playerstats><achievements><achievement closed="1"><apiname>ONE</apiname><name>First</name><description>Do it</description><unlockTimestamp>123</unlockTimestamp><iconClosed>https://icon</iconClosed></achievement><achievement closed="0"><apiname>TWO</apiname><name>Second</name></achievement></achievements></playerstats>'
         schema, state = achievements.community_rows(raw)
@@ -217,21 +172,11 @@ class AchievementTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             achievements.community_rows(b'<!DOCTYPE html><html>private</html>')
 
-    def test_partial_state_without_schema_keeps_genuine_ids_and_timestamps(self):
-        self.unlock()
-        self.manager.sync(self.entry)
-        row = self.manager.data["games"][self.entry["id"]]
-        self.assertEqual(row["unlocked_count"], 1)
-        self.assertEqual(row["achievements"][0]["name"], "ONE")
-        self.assertEqual(row["achievements"][0]["unlock_time"], 1791230000)
-        self.assertIsNone(row["total_count"])
-
     def test_metadata_title_match_does_not_grant_an_achievement_identity(self):
-        (Path(self.entry["executable"]).parent / "steam_emu.ini").unlink()
-        self.entry["metadata"] = {"provider_id": "1778820"}
-        self.assertEqual(achievements.installation_appid(self.entry), "")
-        self.manager.sync(self.entry)
-        self.assertEqual(self.manager.data["games"][self.entry["id"]]["status"], "unavailable")
+        entry = {"id": "managed.tekken", "title": "TEKKEN 8", "metadata": {"provider_id": "1778820"}}
+        self.assertEqual(achievements.installation_appid(entry), "")
+        self.manager.sync(entry)
+        self.assertEqual(self.manager.data["games"][entry["id"]]["status"], "unavailable")
 
     def test_unsafe_icon_host_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -239,11 +184,11 @@ class AchievementTests(unittest.TestCase):
 
     def test_malformed_cache_recovers_with_silent_first_sync(self):
         self.schema()
-        self.unlock()
-        profile_key = self.entry["id"] + "|RUNE local|" + achievements.local_source(self.entry, "1778820")["profile"]
+        self.steam.unlocked = True
+        profile_key = self.entry["id"] + "|Steam|" + self.settings["steam_id"]
         for damaged in [{"games": [], "profiles": {}}, {"games": {}, "profiles": {profile_key: []}}]:
             achievements.write_json(self.base / "state.json", damaged)
-            manager = achievements.Manager(self.base, self.home, self.steam, settings={})
+            manager = self.restart(self.steam)
             manager.sync(self.entry)
             self.assertEqual(manager.data["games"][self.entry["id"]]["unlocked_count"], 1)
             self.assertEqual(list(manager.spool.glob("*.json")), [])
@@ -339,80 +284,71 @@ class AchievementTests(unittest.TestCase):
         steam.catalog["response"]["groups"] = []
         self.assertEqual(len(steam.schema_public("1778820")), 2)
 
-    def test_empty_local_save_automatically_fetches_and_caches_public_schema(self):
+    def test_profile_without_unlocks_automatically_fetches_and_caches_public_schema(self):
         steam = CatalogSteam()
-        manager = achievements.Manager(self.base, self.home, steam, settings={})
-        original = self.state.read_bytes()
+        manager = self.restart(steam)
         manager.sync(self.entry)
         record = manager.data["games"][self.entry["id"]]
         self.assertEqual(record["status"], "ready")
-        self.assertEqual(record["provider"], "RUNE local")
+        self.assertEqual(record["provider"], "Steam")
         self.assertEqual(record["total_count"], 2)
         self.assertEqual(record["unlocked_count"], 0)
         self.assertFalse(any(row["unlocked"] for row in record["achievements"]))
         self.assertFalse(any("progress_current" in row or "progress_max" in row for row in record["achievements"]))
-        self.assertEqual(self.state.read_bytes(), original)
         self.assertEqual(list(manager.spool.glob("*.json")), [])
         self.assertEqual(len(steam.calls), 1)
         cached = json.loads((self.base / "schemas/1778820.json").read_text())
         self.assertEqual(len(cached["achievements"]), 2)
         self.assertEqual(cached["achievements"][0]["catalog_progress"]["maximum"], 10)
         steam.offline = True
-        restarted = achievements.Manager(self.base, self.home, steam, settings={})
+        restarted = self.restart(steam)
         restarted.sync(self.entry)
         self.assertEqual(restarted.data["games"][self.entry["id"]]["status"], "ready")
         self.assertEqual(len(steam.calls), 1, "persisted schema must not require networking after restart")
         self.assertEqual(restarted.data["games"][self.entry["id"]]["achievements"][0]["catalog_progress"]["maximum"], 10)
 
-    def test_public_catalog_enrichment_cannot_create_unlock_or_replace_local_progress(self):
-        self.manager.sync(self.entry)  # Already initialized with genuine Count=0.
+    def test_public_catalog_enrichment_cannot_create_unlock(self):
         steam = CatalogSteam()
-        manager = achievements.Manager(self.base, self.home, steam, settings={})
+        steam.offline = True
+        manager = self.restart(steam)
+        manager.sync(self.entry)
+        steam.offline = False
         manager.sync(self.entry, True)
+        self.assertEqual(manager.data["games"][self.entry["id"]]["total_count"], 2)
         self.assertEqual(list(manager.spool.glob("*.json")), [])
-        self.unlock(False)
-        manager.sync(self.entry, True)
-        record = manager.data["games"][self.entry["id"]]
-        self.assertEqual(record["achievements"][0]["progress_current"], 2)
-        self.assertEqual(record["achievements"][0]["progress_max"], 10)
-        self.unlock()
+        steam.states = {"ONE": {"unlocked": True, "unlock_time": 1791230000}}
         manager.sync(self.entry, True)
         self.assertEqual(len(list(manager.spool.glob("*.json"))), 1)
         manager.sync(self.entry, True)
         self.assertEqual(len(list(manager.spool.glob("*.json"))), 1)
 
-    def test_existing_installed_cached_and_authenticated_schemas_have_precedence(self):
+    def test_cached_and_authenticated_schemas_have_precedence(self):
         steam = CatalogSteam()
-        manager = achievements.Manager(self.base, self.home, steam, settings={"api_key": "fixture-key"})
-        installed = Path(self.entry["executable"]).parent / "steam_settings/achievements.json"
-        achievements.write_json(installed, {"achievements": [{"name": "LOCAL", "displayName": "Installed schema"}]})
-        self.assertEqual(set(manager.load_schema("1778820", self.entry)), {"LOCAL"})
-        self.assertEqual(steam.calls, [])
+        manager = self.restart(steam, settings={"api_key": "fixture-key"})
         self.schema()
-        self.assertEqual(set(manager.load_schema("1778820", self.entry)), {"ONE", "TWO"})
+        self.assertEqual(set(manager.load_schema("1778820")), {"ONE", "TWO"})
         self.assertEqual(steam.calls, [])
         (self.base / "schemas/1778820.json").unlink()
-        installed.unlink()
         steam.auth_rows = achievements.schema_rows({"achievements": [{"name": "AUTH", "displayName": "Authenticated schema"}]})
-        self.assertEqual(set(manager.load_schema("1778820", self.entry)), {"AUTH"})
+        self.assertEqual(set(manager.load_schema("1778820")), {"AUTH"})
         self.assertEqual(steam.calls, ["authenticated:1778820"])
 
     def test_invalid_cache_and_failed_configured_schema_fall_back_to_public_catalog(self):
         achievements.write_json(self.base / "schemas/1778820.json", {"achievements": []})
         steam = CatalogSteam()
-        manager = achievements.Manager(self.base, self.home, steam, settings={"api_key": "private-fixture-key"})
+        manager = self.restart(steam, settings={**self.settings, "api_key": "private-fixture-key"})
         manager.sync(self.entry)
         self.assertEqual(manager.data["games"][self.entry["id"]]["total_count"], 2)
         self.assertEqual(len(steam.calls), 2)
         self.assertTrue(steam.calls[1].startswith("https://api.steampowered.com/IPlayerService/"))
         self.assertNotIn("private-fixture-key", (self.base / "schemas/1778820.json").read_text())
 
-    def test_bad_public_catalog_keeps_genuine_progress_and_bounds_retries(self):
-        self.unlock()
+    def test_bad_public_catalog_keeps_unlocks_and_bounds_retries(self):
         steam = CatalogSteam()
+        steam.states = {"ONE": {"unlocked": True, "unlock_time": 1791230000}}
         steam.catalog = {"response": {"achievements": []}}
         moment = [1000]
-        manager = achievements.Manager(self.base, self.home, steam, settings={}, clock=lambda: moment[0])
+        manager = self.restart(steam, clock=lambda: moment[0])
         manager.sync(self.entry)
         record = manager.data["games"][self.entry["id"]]
         self.assertEqual(record["status"], "partial")
@@ -421,9 +357,10 @@ class AchievementTests(unittest.TestCase):
         self.assertIsNone(record["total_count"])
         self.assertFalse((self.base / "schemas/1778820.json").exists())
         self.assertEqual(list(manager.spool.glob("*.json")), [])
-        moment[0] += 11
+        moment[0] += 61
         manager.sync(self.entry)
-        self.assertEqual(len(steam.calls), 1, "failed schema must not stall each local poll")
+        self.assertEqual(manager.data["games"][self.entry["id"]]["checked_at"], 1061)
+        self.assertEqual(len(steam.calls), 1, "failed schema must not be retried on each poll")
         steam.catalog = public_catalog()
         manager.sync(self.entry, True)
         self.assertEqual(len(steam.calls), 2, "explicit refresh retries before cooldown expires")
@@ -441,11 +378,11 @@ class AchievementTests(unittest.TestCase):
         self.assertNotIn("total_count", record)
         self.assertEqual(steam.calls, [])
 
-    def test_unavailable_public_catalog_does_not_hide_local_earned_state(self):
-        self.unlock()
+    def test_unavailable_public_catalog_does_not_hide_earned_state(self):
         steam = CatalogSteam()
+        steam.states = {"ONE": {"unlocked": True, "unlock_time": 1791230000}}
         steam.offline = True
-        manager = achievements.Manager(self.base, self.home, steam, settings={})
+        manager = self.restart(steam)
         manager.sync(self.entry)
         record = manager.data["games"][self.entry["id"]]
         self.assertEqual(record["status"], "partial")
