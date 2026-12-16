@@ -24,14 +24,10 @@ Installed direct-launch games can opt into curated metadata without a Steam
 match. Save a JSON record at
 `~/.local/share/pc1/metadata/custom/<library-id>.json`; the filename must
 match the stable ID in `/run/pc1/apps.tsv`. A record alone does not create
-a card or register an executable. Use
-[`scripts/metadata/bloodborne.json`](../scripts/metadata/bloodborne.json) as an
-example. It supplies title, description, release date, genres, developers,
+a card or register an executable. The record supplies title, description, release date, genres, developers,
 publishers, platforms, source attribution and artwork URLs.
 
-Bloodborne (`bloodborne`, CUSA03173) uses this path with official PlayStation
-information and downloaded cover/background artwork. Its launcher and library
-ID remain local. Options → Metadata → Refresh reuses the curated record instead
+The game's launcher and library ID remain local. Options → Metadata → Refresh reuses the curated record instead
 of searching Steam. Editing the record invalidates its metadata version and
 updates the cache; ready metadata remains usable offline. No shell restart is
 needed.
@@ -45,8 +41,7 @@ The worker includes a direct-launch card only when installed and explicitly
 configured. Utility filtering still applies.
 
 The backend passes 20 regression tests, including custom refresh, offline reuse,
-installed-card filtering and preservation of launch identity. The live bench
-downloaded and displayed both Bloodborne assets without adding setup cards.
+installed-card filtering and preservation of launch identity.
 
 ## Controller operation
 
@@ -87,7 +82,7 @@ Fixtures can override `PC1_METADATA_HOME`, `PC1_METADATA_APPS` and
 ## Tekken 8 evidence
 
 The installed entry is `managed.local-tekken8-fresh-1791234744`, registered by the
-Windows/FitGirl setup flow. Its launch target exists at
+Windows setup flow. Its launch target exists at
 `/var/home/player/Games/local-tekken8-fresh-1791234744/TEKKEN 8.exe`.
 Its source remains **Windows**. The automatic exact title search selected Steam
 metadata ID **1778820**, with no manual match request.

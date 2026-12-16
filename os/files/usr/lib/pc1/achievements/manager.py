@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Read genuine achievements, cache per installation/profile, announce new unlocks."""
+"""Read Steam achievements, cache per installation/profile, announce new unlocks."""
 import argparse
-import configparser
 import hashlib
 import importlib.util
 import json
@@ -55,40 +54,6 @@ def number(value, fallback=0):
         return result if math.isfinite(result) and result >= 0 else fallback
     except (ValueError, TypeError):
         return fallback
-
-
-def ini(path):
-    result = configparser.ConfigParser(interpolation=None, strict=False)
-    result.optionxform = str
-    with Path(path).open(encoding="utf-8-sig") as file:
-        result.read_file(file)
-    return result
-
-
-def local_state(path):
-    """CODEX/RUNE format; absent achievements are locked only with a full schema."""
-    data = ini(path)
-    if not data.has_section("SteamAchievements") or "Count" not in data["SteamAchievements"]:
-        raise ValueError("Local save is incomplete")
-    count = data["SteamAchievements"]["Count"]
-    if not count.isdigit():
-        raise ValueError("Local save is incomplete")
-    indexed = [value for key, value in data["SteamAchievements"].items() if key.isdigit()]
-    if len(indexed) < int(count) or any(not data.has_section(name) for name in indexed):
-        raise ValueError("Local save is incomplete")
-    values = {}
-    for name in data.sections():
-        if name == "SteamAchievements":
-            continue
-        section = data[name]
-        if not any(key in section for key in ("Achieved", "UnlockTime", "CurProgress")):
-            continue
-        values[name] = {"unlocked": section.get("Achieved", "0") == "1",
-                        "unlock_time": int(number(section.get("UnlockTime"))),
-                        "progress_current": number(section.get("CurProgress")),
-                        "progress_max": number(section.get("MaxProgress"))}
-    # Count indexes known records, not the game's total schema size.
-    return values
 
 
 def schema_rows(value):
@@ -198,39 +163,9 @@ def active_steam_profile(home):
 
 
 def installation_appid(entry):
-    game_id = str(entry.get("id", ""))
-    if re.fullmatch(r"steam\.\d+", game_id):
-        return game_id.split(".", 1)[1]
-    executable = Path(entry.get("executable", ""))
-    if not executable.is_file():
-        return ""
-    # Read the installed game's own declared app ID, never a fuzzy metadata match.
-    candidates = list(executable.parent.glob("steam_emu.ini"))
-    for folder in [executable.parent / "Polaris/Binaries/Win64", executable.parent / "Engine/Binaries/ThirdParty/Steamworks"]:
-        if folder.is_dir():
-            candidates.extend(folder.glob("**/steam_emu.ini"))
-    candidates.extend(executable.parent.glob("*/Binaries/Win64/steam_emu.ini"))
-    for path in candidates[:20]:
-        try:
-            settings = ini(path)["Settings"]
-            value = next((v for k, v in settings.items() if k.lower() == "appid"), "")
-            if re.fullmatch(r"\d+", value):
-                return value
-        except (OSError, ValueError, configparser.Error, KeyError):
-            continue
-    return ""
-
-
-def local_source(entry, appid):
-    prefix = Path(entry.get("prefix", ""))
-    if not prefix.is_dir() or not appid:
-        return None
-    for provider in ["RUNE", "CODEX"]:
-        path = prefix / f"drive_c/users/Public/Documents/Steam/{provider}/{appid}/achievements.ini"
-        if path.is_file() or path.parent.is_dir():
-            return {"provider": provider + " local", "path": path,
-                    "profile": "local:" + hashlib.sha256(str(prefix.resolve()).encode()).hexdigest()[:16]}
-    return None
+    """Only a Steam library entry carries its own app ID; metadata matches never do."""
+    match = re.fullmatch(r"steam\.(\d+)", str(entry.get("id", "")))
+    return match[1] if match else ""
 
 
 class Manager:
@@ -250,20 +185,18 @@ class Manager:
     def publish(self):
         write_json(self.base / "state.json", self.data)
 
-    def load_schema(self, appid, entry, force=False):
+    def load_schema(self, appid, force=False):
         path = self.base / "schemas" / (appid + ".json")
-        root = Path(entry.get("executable", "")).parent
-        for candidate in [path, root / "steam_settings/achievements.json", root / "Polaris/Binaries/Win64/steam_settings/achievements.json"]:
-            if candidate.is_file():
-                try:
-                    rows = schema_rows(read_json(candidate, {}))
-                    if rows:
-                        return rows
-                except (ValueError, KeyError, TypeError):
-                    pass
+        if path.is_file():
+            try:
+                rows = schema_rows(read_json(path, {}))
+                if rows:
+                    return rows
+            except (ValueError, KeyError, TypeError):
+                pass
         if not force and self.next_schema_poll.get(appid, 0) > self.clock():
             return {}
-        # A failed network catalog must not stall every local-save observation.
+        # A failed network catalog must not be retried on every poll.
         self.next_schema_poll[appid] = self.clock() + 300
         key = str(self.settings.get("api_key", ""))
         sources = [lambda: self.steam.schema(appid, key)] if key else []
@@ -275,7 +208,7 @@ class Manager:
                     write_json(path, {"achievements": [{**row, "name": row["id"], "displayName": row["name"], "icon": row.get("icon_url", ""), "icongray": row.get("locked_icon_url", "")} for row in rows.values()]})
                     return rows
             except (OSError, ValueError, KeyError, TypeError):
-                pass  # A failed schema fetch must not hide genuine local progress.
+                pass  # A failed schema fetch must not hide the player's progress.
         return {}
 
     def cache_icon(self, url):
@@ -320,10 +253,9 @@ class Manager:
         self.next_poll[game_id] = now + 10
         self.icon_budget = 4  # Bound image requests; remaining icons load on later polls.
         appid = installation_appid(entry)
-        local = local_source(entry, appid)
         profile = str(self.settings.get("steam_id", "")) or active_steam_profile(self.home)
-        provider = local["provider"] if local else "Steam" if game_id.startswith("steam.") else "Unavailable"
-        profile = local["profile"] if local else profile if provider == "Steam" else "unavailable"
+        provider = "Steam" if game_id.startswith("steam.") else "Unavailable"
+        profile = profile if provider == "Steam" else "unavailable"
         key = game_id + "|" + provider + "|" + profile
         previous = self.data["profiles"].get(key, {})
         previous = previous if isinstance(previous, dict) else {}
@@ -331,22 +263,17 @@ class Manager:
         record.update({"game_id": game_id, "title": str(entry.get("title", game_id)), "provider": provider,
                        "profile": profile, "app_id": appid, "checked_at": now})
         try:
-            if local:
-                states = local_state(local["path"])
-                schema = self.load_schema(appid, entry, force)
-                schema_complete = bool(schema)
-                record["source_file"] = str(local["path"])
-            elif provider == "Steam" and re.fullmatch(r"7656119\d{10}", profile) and appid:
-                # Network Steam accounts poll less often; local records remain fast.
+            if provider == "Steam" and re.fullmatch(r"7656119\d{10}", profile) and appid:
+                # Steam accounts are polled over the network, so check them less often.
                 self.next_poll[game_id] = now + 60
                 api_key = str(self.settings.get("api_key", ""))
                 if api_key:
                     states = self.steam.state(appid, profile, api_key)
-                    schema = self.load_schema(appid, entry, force)
+                    schema = self.load_schema(appid, force)
                     schema_complete = bool(schema)
                 else:
                     public_schema, states = self.steam.public(appid, profile)
-                    schema = self.load_schema(appid, entry, force)
+                    schema = self.load_schema(appid, force)
                     schema_complete = bool(schema)
                     schema.update(public_schema)
             else:
@@ -358,9 +285,7 @@ class Manager:
                 row.update(states.get(name, {"unlocked": False, "unlock_time": 0}))
                 row["icon"] = self.cache_icon(row.get("icon_url" if row.get("unlocked") else "locked_icon_url", "")) or old_rows.get(name, {}).get("icon", "")
                 rows.append(row)
-            message = "" if schema_complete else "Local achievement state is available; names, icons and total require the game's achievement schema."
-            if not local and not schema_complete:
-                message = "Public Steam achievements are available; the full total requires the game's achievement schema."
+            message = "" if schema_complete else "Public Steam achievements are available; the full total requires the game's achievement schema."
             record.update({"status": "ready" if schema_complete else "partial", "achievements": rows,
                            "unlocked_count": sum(bool(row.get("unlocked")) for row in rows),
                            "total_count": len(schema) if schema_complete else None,
@@ -376,10 +301,10 @@ class Manager:
                 for row in new_unlocks:
                     token = hashlib.sha256((key + "|" + row["id"] + "|" + str(row.get("unlock_time", 0))).encode()).hexdigest()
                     write_json(self.spool / ("achievement-" + token + ".json"), {"app": "Achievements", "summary": "Achievement unlocked: " + row["name"], "body": record["title"] + "\n" + row.get("description", "")})
-        except (OSError, ValueError, KeyError, TypeError, configparser.Error, ET.ParseError):
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError):
             # URLs can contain keys, so exception text is never logged or published.
             record.update({"status": "offline" if previous.get("initialized") else "unavailable",
-                           "message": "Cached achievements are available offline." if previous.get("initialized") else "Achievements are unavailable for this installation or profile. A supported local save or public/authenticated Steam profile is required."})
+                           "message": "Cached achievements are available offline." if previous.get("initialized") else "Achievements are unavailable for this installation or profile. A public or authenticated Steam profile is required."})
             self.data["profiles"][key] = record
             self.data["games"][game_id] = record
             self.publish()
