@@ -57,7 +57,7 @@ Fixtures can override `PC1_METADATA_HOME`, `PC1_METADATA_APPS` and
 ## Tekken 8 evidence
 
 The installed entry is `managed.local-tekken8-fresh-1791234744`, registered by the
-Windows/FitGirl setup flow. Its launch target exists at
+Windows setup flow. Its launch target exists at
 `/var/home/player/Games/local-tekken8-fresh-1791234744/TEKKEN 8.exe`.
 Its source remains **Windows**. The automatic exact title search selected Steam
 metadata ID **1778820**, with no manual match request.
